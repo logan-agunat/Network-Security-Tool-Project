@@ -28,7 +28,25 @@ def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) 
             )
             #reset  for this IP to avoid repeated alerts
             connection_tracker[src_ip] = ()
+        
+    # # 1. Guard
+    # IF packet does NOT have both an IP layer and a TCP layer:
+    #     RETURN                      (nothing to check)
 
+    # # 2. Read the fields
+    # sender = source IP from the IP layer
+    # port   = destination port from the TCP layer
+
+    # # 3. Remember this port for this sender
+    # add port to tracker[sender]     (every packet, no "is it new?" check)
+
+    # # 4. Count distinct ports
+    # how_many = number of ports in tracker[sender]
+
+    # # 5. Decide
+    # IF how_many > threshold:
+    #     raise a "Port Scan detected" alert with sender and how_many
+    #     empty tracker[sender]       (so it starts counting again)
 
 
     
