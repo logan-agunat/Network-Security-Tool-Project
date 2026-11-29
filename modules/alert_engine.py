@@ -1,23 +1,25 @@
 ############################################################
 #Author: Logan Agunat
 #Date created: 3/17/26
-#Date last modified:
+#Date last modified: 11/29/26
 #Description: alert_engine.py
 ############################################################
+from collections import defaultdict            # Fix 1: add
+from datetime import datetime                  # Fix 2: replace "import datetime"
 from scapy.layers.inet import IP, TCP, UDP, ICMP
 from scapy.sendrecv import sniff
-import datetime
-#put docstring
+
 
 def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) -> None:
     if packet.haslayer(IP) and packet.haslayer(TCP):
         src_ip = packet[IP].src
         dst_port = packet[TCP].dport
 
-        if src_ip not in connection_tracker:
+        if src_ip not in connection_tracker: # delete
             connection_tracker[src_ip] = () #set to empty set
             connection_tracker[src_ip].append(dst_port)
         ports_scanned = len(connection_tracker[src_ip])
+        
         if ports_scanned > port_scan_threshold:
             process_alert(
                 "Port Scan detected",
@@ -27,6 +29,10 @@ def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) 
             #reset  for this IP to avoid repeated alerts
             connection_tracker[src_ip] = ()
 
+
+
+    
+
 def check_suspicious_ip(packet, black_list):
     if packet.haslayer(IP):
         src_ip = packet[IP].src
@@ -35,6 +41,17 @@ def check_suspicious_ip(packet, black_list):
             process_alert("Suspicious IP", src_ip, "source ip is blacklisted..." )
     if dst_ip in black_list:
         process_alert("Suspicious IP", dst_ip, "source ip is blacklisted..." )
+
+    # IF the packet has no IP layer:
+    #     stop here (nothing to check)
+
+    # source      = the packet's source IP
+    # destination = the packet's destination IP
+
+    # IF source is in the blacklist:
+    #     raise an alert saying the SOURCE is blacklisted
+    # IF destination is in the blacklist:
+    #     raise an alert saying the DESTINATION is blacklisted
    
 def check_large_packet(packet, pkt_threshold: int) -> None:
 
@@ -61,6 +78,10 @@ def analyze_packet(packet, black_list: list, pkt_threshold: int, port_scan_thres
     check_large_packet(packet, pkt_threshold)
     check_port_scan(packet, connection_tracker, port_scan_threshold)
 
+    # run the blacklist check on the packet
+    # run the size check on the packet
+    # run the port scan check on the packet
+
 def start_alert_engine(interface: str, count: int) -> None:
     black_list = [] #add malicious ip here later
     pkt_threshold = 1500 #pack threshold
@@ -73,4 +94,17 @@ def start_alert_engine(interface: str, count: int) -> None:
         count = count,
         prn = lambda packet: analyze_packet(packet, black_list, pkt_threshold, port_scan_threshold, connection_tracker)
     )
+
+    
+    # blacklist       = empty SET of bad IPs
+    # size_threshold  = a number
+    # port_threshold  = 10
+    # tracker         = a dictionary where every new key automatically starts as an EMPTY SET
+
+    # print a "starting" message
+
+    # sniff on the interface:
+    #     for each packet -> call analyze_packet with the packet and all the settings
+    #     count = count
+    #     do NOT store packets in memory
     
