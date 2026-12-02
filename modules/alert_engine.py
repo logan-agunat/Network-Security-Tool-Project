@@ -4,52 +4,31 @@
 #Date last modified: 11/29/26
 #Description: alert_engine.py
 ############################################################
-from collections import defaultdict            # Fix 1: add
+from collections import defaultdict          # Fix 1: added defaultdict
 from datetime import datetime                  # Fix 2: replace "import datetime"
 from scapy.layers.inet import IP, TCP, UDP, ICMP
 from scapy.sendrecv import sniff
 
 
 def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) -> None:
-    if packet.haslayer(IP) and packet.haslayer(TCP):
-        src_ip = packet[IP].src
-        dst_port = packet[TCP].dport
-
-        if src_ip not in connection_tracker: # delete
-            connection_tracker[src_ip] = () #set to empty set
-            connection_tracker[src_ip].append(dst_port)
-        ports_scanned = len(connection_tracker[src_ip])
-        
-        if ports_scanned > port_scan_threshold:
-            process_alert(
-                "Port Scan detected",
-                src_ip,
-                f"Scanned: {ports_scanned} ports"
-            )
-            #reset  for this IP to avoid repeated alerts
-            connection_tracker[src_ip] = ()
-        
     # # 1. Guard
-    # IF packet does NOT have both an IP layer and a TCP layer:
-    #     RETURN                      (nothing to check)
-
-    # # 2. Read the fields
-    # sender = source IP from the IP layer
-    # port   = destination port from the TCP layer
+    if not packet.haslayer[IP] or not packet.haslayer[TCP]:
+        return
+    # reading the fields 
+    sender = packet[IP].src         # source ip from ip layer
+    dst_port = packet[TCP].dport    # destination port from tcp layer
 
     # # 3. Remember this port for this sender
-    # add port to tracker[sender]     (every packet, no "is it new?" check)
+    connection_tracker[sender].add(dst_port)    
 
     # # 4. Count distinct ports
-    # how_many = number of ports in tracker[sender]
+    count = len(connection_tracker[sender])     # number of ports in tracker
 
     # # 5. Decide
-    # IF how_many > threshold:
-    #     raise a "Port Scan detected" alert with sender and how_many
-    #     empty tracker[sender]       (so it starts counting again)
+    if count > port_scan_threshold:
+        process_alert ("Port Scan detected", sender, f"scanned: {count} ports")
+        connection_tracker[sender] = ()
 
-
-    
 
 def check_suspicious_ip(packet, black_list):
     if packet.haslayer(IP):
@@ -104,7 +83,7 @@ def start_alert_engine(interface: str, count: int) -> None:
     black_list = [] #add malicious ip here later
     pkt_threshold = 1500 #pack threshold
     port_scan_threshold = 10
-    connection_tracker = {}
+    connection_tracker = defaultdict(set)
     print(f"Starting alert engine on interface: {interface}")
     print("================================")
     packets = sniff(
