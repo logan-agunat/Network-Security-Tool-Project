@@ -6,11 +6,11 @@
 ############################################################
 from collections import defaultdict          # Fix 1: added defaultdict
 from datetime import datetime                  # Fix 2: replace "import datetime"
-from scapy.layers.inet import IP, TCP, UDP, ICMP
+from scapy.layers.inet import IP, TCP   # add udp and icmp checks later on
 from scapy.sendrecv import sniff
 
 
-def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) -> None:
+def check_port_scan(packet, tracker: dict, threshold: int) -> None:
     # # 1. Guard
     if not packet.haslayer[IP] or not packet.haslayer[TCP]:
         return
@@ -19,15 +19,15 @@ def check_port_scan(packet, connection_tracker: dict, port_scan_threshold: int) 
     dst_port = packet[TCP].dport    # destination port from tcp layer
 
     # # 3. Remember this port for this sender
-    connection_tracker[sender].add(dst_port)    
+    tracker[sender].add(dst_port)    
 
     # # 4. Count distinct ports
-    count = len(connection_tracker[sender])     # number of ports in tracker
+    count = len(tracker[sender])     # number of ports in tracker
 
     # # 5. Decide
-    if count > port_scan_threshold:
+    if count > threshold:
         process_alert ("Port Scan detected", sender, f"scanned: {count} ports")
-        connection_tracker[sender] = ()
+        tracker[sender] = ()
 
 
 def check_suspicious_ip(packet, black_list):
