@@ -11,8 +11,9 @@ from scapy.sendrecv import sniff
 
 
 def check_port_scan(packet, tracker: dict, threshold: int) -> None:
+
     # # 1. Guard
-    if not packet.haslayer[IP] or not packet.haslayer[TCP]:
+    if not packet.haslayer(IP) or not packet.haslayer(TCP):
         return
     # reading the fields 
     sender = packet[IP].src         # source ip from ip layer
@@ -20,14 +21,14 @@ def check_port_scan(packet, tracker: dict, threshold: int) -> None:
 
     # # 3. Remember this port for this sender
     tracker[sender].add(dst_port)    
-
+   
     # # 4. Count distinct ports
     count = len(tracker[sender])     # number of ports in tracker
 
     # # 5. Decide
-    if count > threshold:
+    if count >= threshold:
         process_alert ("Port Scan detected", sender, f"scanned: {count} ports")
-        tracker[sender] = ()
+        tracker[sender] = set()
 
 
 def check_suspicious_ip(packet, black_list):
